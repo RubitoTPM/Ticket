@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="R.R.S Tickets" />
+  <title>R.R.S - Tickets y Gastos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper-bg: #fffefb;
+      --paper-ink: #1a1a1a;
+      --paper-muted: #525252;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Tipografía y textura de ticket térmico */
+    .receipt-paper {
+      font-family: 'Courier Prime', 'Courier New', Courier, monospace;
+      background-color: var(--paper-bg);
+      background-image:
+        radial-gradient(rgba(0, 0, 0, 0.015) 1px, transparent 0),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 246, 238, 0.95) 100%);
+      background-size: 6px 6px, 100% 100%;
+      color: var(--paper-ink);
+      position: relative;
+      box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.3);
+      letter-spacing: -0.02em;
+    }
+
+    /* Bordes dentados en zigzag superior e inferior */
+    .receipt-paper::before,
+    .receipt-paper::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 12px;
+      background-repeat: repeat-x;
+      background-size: 16px 12px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .receipt-paper::before {
+      top: -11px;
+      background-image:
+        linear-gradient(135deg, transparent 50%, var(--paper-bg) 50%),
+        linear-gradient(225deg, transparent 50%, var(--paper-bg) 50%);
+      background-position: 0 0, 8px 0;
+      background-size: 16px 12px;
+    }
+
+    .receipt-paper::after {
+      bottom: -11px;
+      background-image:
+        linear-gradient(45deg, transparent 50%, #f8f6ee 50%),
+        linear-gradient(315deg, transparent 50%, #f8f6ee 50%);
+      background-position: 0 0, 8px 0;
+      background-size: 16px 12px;
+    }
+
+    .dashed-sep {
+      border: none;
+      border-top: 1.5px dashed #404040;
+      margin: 10px 0;
+    }
+
+    .dotted-sep {
+      border: none;
+      border-top: 1px dotted #737373;
+      margin: 8px 0;
+    }
+
+    .asterisk-sep {
+      text-align: center;
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      overflow: hidden;
+      white-space: nowrap;
+      color: #404040;
+      margin: 8px 0;
+      user-select: none;
+    }
+
+    /* Ocultar flechas en inputs numéricos */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    /* Animaciones suaves */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+
+    /* Estilos específicos de impresión / exportación PDF */
+    @media print {
+      @page {
+        margin: 10mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-area {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 340px !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
+      }
+      .receipt-paper {
+        box-shadow: none !important;
+        border: 1px solid #e5e5e5 !important;
+        background: #ffffff !important;
+      }
+      .receipt-paper::before,
+      .receipt-paper::after {
+        display: none !important;
+      }
+    }
+
+    /* Safe area para iPhone con notch / barra inferior */
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+
+  <!-- Barra Superior -->
+  <header class="no-print sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-bold shadow-md shadow-amber-400/20" style="font-family: 'Courier Prime', monospace;">
+          R
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight leading-none text-white">R.R.S Tickets</h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">Gastos y recibos térmicos</p>
+        </div>
+      </div>
+      <div id="header-badge" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+        0 tickets
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast / Mensaje flotante (sin alert) -->
+  <div id="toast" class="no-print fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-xl text-sm font-medium shadow-xl border backdrop-blur-md bg-emerald-600/95 border-emerald-400/40 text-white flex items-center gap-2">
+      <span id="toast-text">Guardado</span>
+    </div>
+  </div>
+
+  <!-- Contenido Principal -->
+  <main class="no-print flex-1 max-w-5xl w-full mx-auto px-4 pt-5 pb-28">
+
+    <!-- ==================== PESTAÑA 1: CREAR TICKET ==================== -->
+    <section id="view-create" class="animate-fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Columna Formulario -->
+        <div class="lg:col-span-7 space-y-4">
+
+          <!-- Card: Datos básicos -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Datos del Ticket</h2>
+              <button type="button" onclick="resetForm()" class="text-xs text-slate-400 hover:text-amber-400 transition px-2 py-1 rounded-lg hover:bg-slate-800">
+                Limpiar
+              </button>
+            </div>
+
+            <!-- Selector de temática -->
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-2">Temática</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="theme-selector">
+                <button type="button" data-theme="Amigos" class="theme-btn px-3 py-2.5 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 bg-amber-400 text-slate-950 border-amber-300 shadow-sm">
+                  <span>👥</span> Amigos
+                </button>
+                <button type="button" data-theme="Factura" class="theme-btn px-3 py-2.5 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 bg-slate-800/80 text-slate-300 border-slate-700 hover:border-slate-500">
+                  <span>📄</span> Factura
+                </button>
+                <button type="button" data-theme="Gasto" class="theme-btn px-3 py-2.5 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 bg-slate-800/80 text-slate-300 border-slate-700 hover:border-slate-500">
+                  <span>🛒</span> Gasto
+                </button>
+                <button type="button" data-theme="Gasolina" class="theme-btn px-3 py-2.5 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 bg-slate-800/80 text-slate-300 border-slate-700 hover:border-slate-500">
+                  <span>⛽</span> Gasolina
+                </button>
+              </div>
+            </div>
+
+            <!-- Concepto -->
+            <div>
+              <label for="input-concept" class="block text-xs font-medium text-slate-400 mb-1.5">Concepto (información adicional)</label>
+              <input id="input-concept" type="text" placeholder="Ej. Cena del viernes, Repostaje autopista..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/60 focus:border-amber-400 transition" />
+            </div>
+          </div>
+
+          <!-- Card: Ticket Compartido -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
+            <label class="flex items-center justify-between cursor-pointer select-none">
+              <div>
+                <span class="text-sm font-semibold text-slate-200 block">Ticket compartido</span>
+                <span class="text-xs text-slate-400">Reparte el gasto entre varias personas</span>
+              </div>
+              <div class="relative">
+                <input id="toggle-shared" type="checkbox" class="sr-only peer" />
+                <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-400"></div>
+              </div>
+            </label>
+
+            <div id="shared-panel" class="hidden space-y-4 pt-3 border-t border-slate-800">
+              <!-- Añadir personas -->
+              <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1.5">Personas participantes</label>
+                <div class="flex gap-2">
+                  <input id="input-person-name" type="text" placeholder="Nombre (ej. Ana, Carlos...)"
+                    class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/60" />
+                  <button type="button" onclick="addPerson()" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm transition shrink-0">
+                    Añadir
+                  </button>
+                </div>
+                <div id="people-chips" class="flex flex-wrap gap-2 mt-2.5"></div>
+              </div>
+
+              <!-- Modo de reparto -->
+              <div>
+                <label class="block text-xs font-medium text-slate-400 mb-2">Modo de reparto</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" id="mode-equal" onclick="setSplitMode('equal')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border transition bg-amber-400/15 text-amber-300 border-amber-400">
+                    A partes iguales
+                  </button>
+                  <button type="button" id="mode-itemized" onclick="setSplitMode('itemized')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border transition bg-slate-800 text-slate-300 border-slate-700">
+                    Desglosado (No igual)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card: Artículos / Líneas -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Artículos</h2>
+              <button type="button" onclick="addItemRow()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 transition">
+                + Añadir línea
+              </button>
+            </div>
+            <div id="items-container" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Card: Impuestos -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3.5">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Impuestos</h2>
+
+            <!-- IVA 21% -->
+            <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+              <input id="check-iva" type="checkbox" class="mt-0.5 w-5 h-5 rounded accent-amber-400" />
+              <div class="flex-1">
+                <span class="text-sm font-medium text-slate-100 block">IVA (21%) incluido en el precio</span>
+                <span class="text-xs text-slate-400">Si se marca, se desglosa la base imponible y el 21% de IVA ya incluido en los artículos.</span>
+              </div>
+            </label>
+
+            <!-- Impuesto X personalizado -->
+            <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2.5">
+              <label class="flex items-start gap-3 cursor-pointer">
+                <input id="check-tax-x" type="checkbox" class="mt-0.5 w-5 h-5 rounded accent-amber-400" />
+                <div class="flex-1">
+                  <span class="text-sm font-medium text-slate-100 block">Impuesto X (%)</span>
+                  <span class="text-xs text-slate-400">Añade un porcentaje personalizado adicional al total del ticket.</span>
+                </div>
+              </label>
+              <div id="tax-x-input-wrap" class="hidden pl-8 flex items-center gap-2">
+                <input id="input-tax-x" type="number" step="0.1" min="0" max="100" value="10" placeholder="%"
+                  class="w-24 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/60" />
+                <span class="text-sm text-slate-400 font-medium">% sobre el importe</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Botones de acción -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <button type="button" onclick="saveTicket()" class="w-full py-3.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-slate-950 font-bold text-sm shadow-lg shadow-amber-400/20 transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              Guardar ticket
+            </button>
+            <button type="button" onclick="exportCurrentPDF()" class="w-full py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-slate-100 border border-slate-700 font-semibold text-sm transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              Guardar / PDF
+            </button>
+          </div>
+          <button type="button" onclick="shareCurrentTicket()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 font-medium text-xs transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+            Compartir ticket como texto / archivo
+          </button>
+
+        </div>
+
+        <!-- Columna Vista Previa del Ticket en vivo -->
+        <div class="lg:col-span-5 lg:sticky lg:top-20 pt-2">
+          <div class="flex items-center justify-between mb-3 px-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Vista previa en vivo</span>
+            <span class="text-[11px] text-slate-500">Papel térmico 80mm</span>
+          </div>
+          <div class="max-w-[350px] mx-auto pt-3 pb-5">
+            <div id="live-receipt-preview" class="receipt-paper px-5 py-6 text-[13px] leading-snug rounded-[2px]">
+              <!-- Se renderiza dinámicamente -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== PESTAÑA 2: HISTORIAL DE TICKETS ==================== -->
+    <section id="view-history" class="hidden animate-fade-in space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-white">Historial de Tickets</h2>
+          <p class="text-xs text-slate-400">Toca un ticket para verlo en formato térmico, imprimirlo o compartirlo.</p>
+        </div>
+        <button type="button" onclick="switchTab('create')" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold hover:bg-amber-300 transition">
+          + Nuevo ticket
+        </button>
+      </div>
+
+      <!-- Estado vacío -->
+      <div id="history-empty" class="bg-slate-900 border border-slate-800 border-dashed rounded-2xl p-10 text-center space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-800 flex items-center justify-center text-2xl">🧾</div>
+        <h3 class="text-sm font-semibold text-slate-200">Aún no hay tickets guardados</h3>
+        <p class="text-xs text-slate-400 max-w-xs mx-auto">Crea tu primer ticket en la pestaña "Crear" y aparecerá aquí guardado en tu dispositivo.</p>
+      </div>
+
+      <!-- Lista de tickets -->
+      <div id="history-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- ==================== PESTAÑA 3: PERFIL Y RANKING ==================== -->
+    <section id="view-profile" class="hidden animate-fade-in space-y-5">
+      <div>
+        <h2 class="text-lg font-bold text-white">Perfil y Ranking</h2>
+        <p class="text-xs text-slate-400">Resumen acumulado de todos tus tickets guardados en R.R.S.</p>
+      </div>
+
+      <!-- Tarjeta Total Gastado -->
+      <div class="bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-700/80 rounded-2xl p-5 shadow-xl">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Total gastado acumulado</p>
+        <div class="flex items-baseline gap-3 mt-1">
+          <span id="profile-total-spent" class="text-3xl sm:text-4xl font-bold text-amber-400" style="font-family: 'Courier Prime', monospace;">0,00 €</span>
+          <span id="profile-total-count" class="text-xs text-slate-400">en 0 tickets</span>
+        </div>
+
+        <!-- Desglose por temática -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-5">
+          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 block">👥 Amigos</span>
+            <span id="stat-Amigos" class="text-sm font-bold text-slate-100 mt-0.5 block">0,00 €</span>
+          </div>
+          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 block">📄 Factura</span>
+            <span id="stat-Factura" class="text-sm font-bold text-slate-100 mt-0.5 block">0,00 €</span>
+          </div>
+          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 block">🛒 Gasto</span>
+            <span id="stat-Gasto" class="text-sm font-bold text-slate-100 mt-0.5 block">0,00 €</span>
+          </div>
+          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+            <span class="text-[11px] text-slate-400 block">⛽ Gasolina</span>
+            <span id="stat-Gasolina" class="text-sm font-bold text-slate-100 mt-0.5 block">0,00 €</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ranking por persona -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 shadow-lg">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Ranking de gasto por persona</h3>
+          <span class="text-[11px] text-slate-500">Mayor a menor</span>
+        </div>
+        <div id="ranking-empty" class="text-center py-6 text-xs text-slate-400">
+          Cuando guardes tickets compartidos con nombres de personas, aparecerá aquí el ranking automático de gasto.
+        </div>
+        <div id="ranking-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal para ver un ticket guardado -->
+  <div id="ticket-modal" class="no-print fixed inset-0 z-40 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-sm my-auto space-y-4">
+      <div class="flex items-center justify-between text-white">
+        <span class="text-sm font-semibold">Detalle del ticket</span>
+        <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 transition">✕</button>
+      </div>
+      <div class="pt-2 pb-4 max-h-[65vh] overflow-y-auto px-1">
+        <div id="modal-receipt-content" class="receipt-paper px-5 py-6 text-[13px] leading-snug rounded-[2px]"></div>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="printModalTicket()" class="py-2.5 px-3 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs hover:bg-amber-300 transition">
+          PDF / Imprimir
+        </button>
+        <button type="button" onclick="shareModalTicket()" class="py-2.5 px-3 rounded-xl bg-slate-800 text-slate-100 border border-slate-700 font-semibold text-xs hover:bg-slate-700 transition">
+          Compartir
+        </button>
+        <button type="button" onclick="deleteModalTicket()" class="py-2.5 px-3 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 font-semibold text-xs hover:bg-red-500/25 transition">
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Área exclusiva para impresión PDF limpia -->
+  <div id="print-area" class="hidden">
+    <div id="print-receipt-content" class="receipt-paper px-5 py-6 text-[13px] leading-snug"></div>
+  </div>
+
+  <!-- Barra de navegación inferior (Mobile-First) -->
+  <nav class="no-print fixed bottom-0 left-0 right-0 z-30 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 pb-safe">
+    <div class="max-w-md mx-auto grid grid-cols-3">
+      <button type="button" onclick="switchTab('create')" id="nav-create" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-amber-400 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        <span class="text-[11px] font-semibold">Crear</span>
+      </button>
+      <button type="button" onclick="switchTab('history')" id="nav-history" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span class="text-[11px] font-medium">Tickets</span>
+      </button>
+      <button type="button" onclick="switchTab('profile')" id="nav-profile" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+        <span class="text-[11px] font-medium">Perfil</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================
+    // ESTADO DE LA APLICACIÓN Y ALMACENAMIENTO LOCAL
+    // =========================================================
+    const STORAGE_KEY = 'rrs_tickets_v1';
+    let tickets = [];
+    let currentModalTicketId = null;
+
+    // Estado del formulario actual
+    let draft = createEmptyDraft();
+
+    function createEmptyDraft() {
+      return {
+        theme: 'Amigos',
+        concept: '',
+        items: [
+          { id: uid(), desc: '', price: '', assignee: 'Conjunto' }
+        ],
+        ivaIncluded: false,
+        taxXEnabled: false,
+        taxXRate: 10,
+        isShared: false,
+        people: [],
+        splitMode: 'equal' // 'equal' | 'itemized'
+      };
+    }
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function formatMoney(num) {
+      const value = Number.isFinite(num) ? num : 0;
+      return value.toFixed(2).replace('.', ',') + ' €';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      const text = document.getElementById('toast-text');
+      text.textContent = msg;
+      inner.className = isError
+        ? 'px-4 py-2.5 rounded-xl text-sm font-medium shadow-xl border backdrop-blur-md bg-red-600/95 border-red-400/40 text-white flex items-center gap-2'
+        : 'px-4 py-2.5 rounded-xl text-sm font-medium shadow-xl border backdrop-blur-md bg-emerald-600/95 border-emerald-400/40 text-white flex items-center gap-2';
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function loadTickets() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        tickets = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(tickets)) tickets = [];
+      } catch (e) {
+        tickets = [];
+      }
+      updateHeaderBadge();
+    }
+
+    function persistTickets() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
+      } catch (e) {
+        showToast('No se pudo guardar en almacenamiento local', true);
+      }
+      updateHeaderBadge();
+    }
+
+    function updateHeaderBadge() {
+      const badge = document.getElementById('header-badge');
+      badge.textContent = tickets.length === 1 ? '1 ticket' : `${tickets.length} tickets`;
+    }
+
+    // =========================================================
+    // CÁLCULOS DEL TICKET (SUBTOTAL, IVA 21%, IMPUESTO X, REPARTO)
+    // =========================================================
+    function calculateTicketTotals(data) {
+      const validItems = data.items.filter(it => (it.desc && it.desc.trim() !== '') || parseFloat(it.price) > 0);
+      const subtotalItems = validItems.reduce((sum, it) => {
+        const p = parseFloat(String(it.price).replace(',', '.'));
+        return sum + (Number.isFinite(p) && p > 0 ? p : 0);
+      }, 0);
+
+      // IVA 21% incluido en el precio
+      let baseImponible = subtotalItems;
+      let ivaAmount = 0;
+      if (data.ivaIncluded && subtotalItems > 0) {
+        baseImponible = subtotalItems / 1.21;
+        ivaAmount = subtotalItems - baseImponible;
+      }
+
+      // Impuesto X personalizado adicional
+      const taxRate = data.taxXEnabled ? Math.max(0, parseFloat(data.taxXRate) || 0) : 0;
+      const taxXAmount = data.taxXEnabled ? subtotalItems * (taxRate / 100) : 0;
+
+      const total = subtotalItems + taxXAmount;
+
+      // Reparto por persona
+      const shares = {};
+      if (data.isShared && Array.isArray(data.people) && data.people.length > 0) {
+        data.people.forEach(p => { shares[p] = 0; });
+        const count = data.people.length;
+
+        if (data.splitMode === 'equal') {
+          const each = total / count;
+          data.people.forEach(p => { shares[p] = each; });
+        } else {
+          // Desglosado: artículos asignados a persona o "Conjunto"
+          let jointSum = 0;
+          validItems.forEach(it => {
+            const p = parseFloat(String(it.price).replace(',', '.')) || 0;
+            if (p <= 0) return;
+            if (!it.assignee || it.assignee === 'Conjunto' || !shares.hasOwnProperty(it.assignee)) {
+              jointSum += p;
+            } else {
+              shares[it.assignee] += p;
+            }
+          });
+          // Repartir lo conjunto a partes iguales
+          const jointEach = jointSum / count;
+          data.people.forEach(p => { shares[p] += jointEach; });
+
+          // Repartir Impuesto X proporcionalmente al subtotal de cada persona
+          if (taxXAmount > 0 && subtotalItems > 0) {
+            data.people.forEach(p => {
+              const ratio = shares[p] / subtotalItems;
+              shares[p] += taxXAmount * ratio;
+            });
+          }
+        }
+      }
+
+      return {
+        validItems,
+        subtotalItems,
+        baseImponible,
+        ivaAmount,
+        taxRate,
+        taxXAmount,
+        total,
+        shares
+      };
+    }
+
+    // =========================================================
+    // RENDERIZADO DE TICKET TÉRMICO HTML
+    // =========================================================
+    function buildReceiptHTML(data, meta = {}) {
+      const calc = calculateTicketTotals(data);
+      const now = meta.createdAt ? new Date(meta.createdAt) : new Date();
+      const dateStr = now.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const timeStr = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      const ticketNum = meta.number || String(tickets.length + 1).padStart(4, '0');
+
+      let itemsHtml = '';
+      if (calc.validItems.length === 0) {
+        itemsHtml = `<div class="text-center text-neutral-500 py-2 italic">Sin artículos añadidos</div>`;
+      } else {
+        calc.validItems.forEach(it => {
+          const priceVal = parseFloat(String(it.price).replace(',', '.')) || 0;
+          const desc = escapeHtml(it.desc.trim() || 'Artículo');
+          const tag = (data.isShared && data.splitMode === 'itemized')
+            ? `<div class="text-[10px] text-neutral-600 pl-2">↳ ${escapeHtml(it.assignee || 'Conjunto')}</div>`
+            : '';
+          itemsHtml += `
+            <div class="py-0.5">
+              <div class="flex justify-between items-baseline gap-2">
+                <span class="break-words flex-1">${desc}</span>
+                <span class="font-bold whitespace-nowrap">${formatMoney(priceVal)}</span>
+              </div>
+              ${tag}
+            </div>
+          `;
+        });
+      }
+
+      let taxHtml = '';
+      if (data.ivaIncluded) {
+        taxHtml += `
+          <div class="flex justify-between text-[12px] text-neutral-700">
+            <span>BASE IMPONIBLE</span>
+            <span>${formatMoney(calc.baseImponible)}</span>
+          </div>
+          <div class="flex justify-between text-[12px] text-neutral-700">
+            <span>IVA INCL. (21%)</span>
+            <span>${formatMoney(calc.ivaAmount)}</span>
+          </div>
+        `;
+      }
+      if (data.taxXEnabled) {
+        taxHtml += `
+          <div class="flex justify-between text-[12px] text-neutral-700">
+            <span>IMPUESTO X (${calc.taxRate}%)</span>
+            <span>+${formatMoney(calc.taxXAmount)}</span>
+          </div>
+        `;
+      }
+
+      let sharedHtml = '';
+      if (data.isShared && data.people && data.people.length > 0) {
+        const modeLabel = data.splitMode === 'equal' ? 'PARTES IGUALES' : 'DESGLOSADO';
+        const rows = Object.entries(calc.shares).map(([name, amount]) => `
+          <div class="flex justify-between items-baseline py-0.5">
+            <span>${escapeHtml(name)}</span>
+            <span class="font-bold">${formatMoney(amount)}</span>
+          </div>
+        `).join('');
+
+        sharedHtml = `
+          <hr class="dashed-sep" />
+          <div class="text-center font-bold text-[12px] tracking-wider mb-1">REPARTO (${modeLabel})</div>
+          <div class="text-[12px]">${rows}</div>
+        `;
+      }
+
+      const conceptHtml = data.concept && data.concept.trim()
+        ? `<div class="text-[12px] mt-1">CONCEPTO: <span class="font-bold">${escapeHtml(data.concept.trim())}</span></div>`
+        : '';
+
+      return `
+        <div class="text-center">
+          <div class="text-2xl font-bold tracking-[0.2em] leading-tight">R.R.S</div>
+          <div class="text-[11px] text-neutral-600 mt-0.5">GESTIÓN DE GASTOS Y TICKETS</div>
+        </div>
+        <div class="asterisk-sep">********************************</div>
+        <div class="text-[12px] space-y-0.5">
+          <div class="flex justify-between">
+            <span>TICKET Nº: ${escapeHtml(ticketNum)}</span>
+            <span>${dateStr} ${timeStr}</span>
+          </div>
+          <div>TEMÁTICA: <span class="font-bold uppercase">${escapeHtml(data.theme)}</span></div>
+          ${conceptHtml}
+        </div>
+        <hr class="dashed-sep" />
+        <div class="flex justify-between text-[11px] font-bold text-neutral-600 mb-1">
+          <span>DESCRIPCIÓN</span>
+          <span>IMPORTE</span>
+        </div>
+        <div>${itemsHtml}</div>
+        <hr class="dashed-sep" />
+        <div class="space-y-0.5">
+          <div class="flex justify-between text-[12px]">
+            <span>SUBTOTAL</span>
+            <span>${formatMoney(calc.subtotalItems)}</span>
+          </div>
+          ${taxHtml}
+        </div>
+        <hr class="dotted-sep" />
+        <div class="flex justify-between items-baseline text-lg font-bold py-1">
+          <span>TOTAL</span>
+          <span>${formatMoney(calc.total)}</span>
+        </div>
+        ${sharedHtml}
+        <div class="asterisk-sep">********************************</div>
+        <div class="text-center text-[11px] text-neutral-600 space-y-0.5">
+          <div>¡GRACIAS POR USAR R.R.S!</div>
+          <div>CONSERVE ESTE TICKET</div>
+        </div>
+      `;
+    }
+
+    function renderLivePreview() {
+      document.getElementById('live-receipt-preview').innerHTML = buildReceiptHTML(draft);
+    }
+
+    // =========================================================
+    // RENDERIZADO DE CONTROLES DEL FORMULARIO
+    // =========================================================
+    function renderItemsEditor() {
+      const container = document.getElementById('items-container');
+      container.innerHTML = '';
+
+      draft.items.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center gap-2';
+
+        const descInput = document.createElement('input');
+        descInput.type = 'text';
+        descInput.placeholder = `Artículo ${index + 1}`;
+        descInput.value = item.desc;
+        descInput.className = 'flex-1 min-w-0 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/50';
+        descInput.addEventListener('input', (e) => {
+          item.desc = e.target.value;
+          renderLivePreview();
+        });
+
+        const priceWrap = document.createElement('div');
+        priceWrap.className = 'relative w-24 shrink-0';
+        const priceInput = document.createElement('input');
+        priceInput.type = 'number';
+        priceInput.step = '0.01';
+        priceInput.min = '0';
+        priceInput.placeholder = '0.00';
+        priceInput.value = item.price;
+        priceInput.className = 'w-full pl-2.5 pr-6 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-sm text-right focus:outline-none focus:ring-2 focus:ring-amber-400/50';
+        priceInput.addEventListener('input', (e) => {
+          item.price = e.target.value;
+          renderLivePreview();
+        });
+        const euroSign = document.createElement('span');
+        euroSign.className = 'absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none';
+        euroSign.textContent = '€';
+        priceWrap.appendChild(priceInput);
+        priceWrap.appendChild(euroSign);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = 'Eliminar línea';
+        delBtn.className = 'w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition shrink-0';
+        delBtn.textContent = '✕';
+        delBtn.addEventListener('click', () => {
+          if (draft.items.length === 1) {
+            draft.items[0] = { id: uid(), desc: '', price: '', assignee: 'Conjunto' };
+          } else {
+            draft.items = draft.items.filter(x => x.id !== item.id);
+          }
+          renderItemsEditor();
+          renderLivePreview();
+        });
+
+        topRow.appendChild(descInput);
+        topRow.appendChild(priceWrap);
+        topRow.appendChild(delBtn);
+        row.appendChild(topRow);
+
+        // Si el ticket es compartido y el modo es desglosado, mostrar selector de persona
+        if (draft.isShared && draft.splitMode === 'itemized') {
+          const assignRow = document.createElement('div');
+          assignRow.className = 'flex items-center gap-2 pl-1';
+          const lbl = document.createElement('span');
+          lbl.className = 'text-[11px] text-slate-400 shrink-0';
+          lbl.textContent = 'Asignado a:';
+          const select = document.createElement('select');
+          select.className = 'flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400/50';
+
+          const optJoint = document.createElement('option');
+          optJoint.value = 'Conjunto';
+          optJoint.textContent = 'Conjunto (todos)';
+          select.appendChild(optJoint);
+
+          draft.people.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p;
+            opt.textContent = p;
+            select.appendChild(opt);
+          });
+
+          if (!draft.people.includes(item.assignee)) {
+            item.assignee = 'Conjunto';
+          }
+          select.value = item.assignee;
+          select.addEventListener('change', (e) => {
+            item.assignee = e.target.value;
+            renderLivePreview();
+          });
+
+          assignRow.appendChild(lbl);
+          assignRow.appendChild(select);
+          row.appendChild(assignRow);
+        }
+
+        container.appendChild(row);
+      });
+    }
+
+    function addItemRow() {
+      draft.items.push({ id: uid(), desc: '', price: '', assignee: 'Conjunto' });
+      renderItemsEditor();
+      renderLivePreview();
+    }
+
+    function renderPeopleChips() {
+      const wrap = document.getElementById('people-chips');
+      wrap.innerHTML = '';
+      draft.people.forEach(name => {
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 text-xs font-medium';
+        chip.innerHTML = `${escapeHtml(name)} <button type="button" class="hover:text-white ml-0.5">✕</button>`;
+        chip.querySelector('button').addEventListener('click', () => {
+          draft.people = draft.people.filter(p => p !== name);
+          renderPeopleChips();
+          renderItemsEditor();
+          renderLivePreview();
+        });
+        wrap.appendChild(chip);
+      });
+    }
+
+    function addPerson() {
+      const input = document.getElementById('input-person-name');
+      const name = input.value.trim();
+      if (!name) return;
+      if (draft.people.includes(name)) {
+        showToast('Esa persona ya está añadida', true);
+        return;
+      }
+      draft.people.push(name);
+      input.value = '';
+      renderPeopleChips();
+      renderItemsEditor();
+      renderLivePreview();
+    }
+
+    function setSplitMode(mode) {
+      draft.splitMode = mode;
+      const btnEqual = document.getElementById('mode-equal');
+      const btnItemized = document.getElementById('mode-itemized');
+      if (mode === 'equal') {
+        btnEqual.className = 'px-3 py-2.5 rounded-xl text-xs font-semibold border transition bg-amber-400/15 text-amber-300 border-amber-400';
+        btnItemized.className = 'px-3 py-2.5 rounded-xl text-xs font-semibold border transition bg-slate-800 text-slate-300 border-slate-700';
+      } else {
+        btnItemized.className = 'px-3 py-2.5 rounded-xl text-xs font-semibold border transition bg-amber-400/15 text-amber-300 border-amber-400';
+        btnEqual.className = 'px-3 py-2.5 rounded-xl text-xs font-semibold border transition bg-slate-800 text-slate-300 border-slate-700';
+      }
+      renderItemsEditor();
+      renderLivePreview();
+    }
+
+    function resetForm() {
+      draft = createEmptyDraft();
+      document.getElementById('input-concept').value = '';
+      document.getElementById('check-iva').checked = false;
+      document.getElementById('check-tax-x').checked = false;
+      document.getElementById('tax-x-input-wrap').classList.add('hidden');
+      document.getElementById('input-tax-x').value = '10';
+      document.getElementById('toggle-shared').checked = false;
+      document.getElementById('shared-panel').classList.add('hidden');
+      updateThemeButtons();
+      renderPeopleChips();
+      setSplitMode('equal');
+      renderItemsEditor();
+      renderLivePreview();
+    }
+
+    function updateThemeButtons() {
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        if (btn.dataset.theme === draft.theme) {
+          btn.className = 'theme-btn px-3 py-2.5 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 bg-amber-400 text-slate-950 border-amber-300 shadow-sm';
+        } else {
+          btn.className = 'theme-btn px-3 py-2.5 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-1.5 bg-slate-800/80 text-slate-300 border-slate-700 hover:border-slate-500';
+        }
+      });
+    }
+
+    // =========================================================
+    // ACCIONES: GUARDAR, PDF, COMPARTIR
+    // =========================================================
+    function saveTicket() {
+      const calc = calculateTicketTotals(draft);
+      if (calc.validItems.length === 0 || calc.total <= 0) {
+        showToast('Añade al menos un artículo con precio', true);
+        return;
+      }
+
+      const newTicket = {
+        id: uid(),
+        number: String(tickets.length + 1).padStart(4, '0'),
+        createdAt: new Date().toISOString(),
+        ...JSON.parse(JSON.stringify(draft))
+      };
+
+      tickets.unshift(newTicket);
+      persistTickets();
+      showToast('Ticket guardado correctamente');
+      renderHistory();
+      renderProfile();
+    }
+
+    function printTicketHTML(html) {
+      document.getElementById('print-receipt-content').innerHTML = html;
+      window.print();
+    }
+
+    function exportCurrentPDF() {
+      printTicketHTML(buildReceiptHTML(draft));
+    }
+
+    function buildPlainTextTicket(data, meta = {}) {
+      const calc = calculateTicketTotals(data);
+      const now = meta.createdAt ? new Date(meta.createdAt) : new Date();
+      const dateStr = now.toLocaleDateString('es-ES');
+      const lines = [
+        '========= R.R.S =========',
+        `Fecha: ${dateStr}`,
+        `Temática: ${data.theme}`,
+        data.concept ? `Concepto: ${data.concept}` : null,
+        '-------------------------',
+        ...calc.validItems.map(it => {
+          const p = parseFloat(String(it.price).replace(',', '.')) || 0;
+          const extra = (data.isShared && data.splitMode === 'itemized') ? ` (${it.assignee || 'Conjunto'})` : '';
+          return `${it.desc || 'Artículo'}${extra}: ${formatMoney(p)}`;
+        }),
+        '-------------------------',
+        `Subtotal: ${formatMoney(calc.subtotalItems)}`,
+        data.ivaIncluded ? `IVA incl. (21%): ${formatMoney(calc.ivaAmount)}` : null,
+        data.taxXEnabled ? `Impuesto X (${calc.taxRate}%): ${formatMoney(calc.taxXAmount)}` : null,
+        `TOTAL: ${formatMoney(calc.total)}`
+      ].filter(Boolean);
+
+      if (data.isShared && data.people && data.people.length > 0) {
+        lines.push('-------------------------');
+        lines.push(`Reparto (${data.splitMode === 'equal' ? 'Partes iguales' : 'Desglosado'}):`);
+        Object.entries(calc.shares).forEach(([name, amount]) => {
+          lines.push(`- ${name}: ${formatMoney(amount)}`);
+        });
+      }
+      lines.push('=========================');
+      return lines.join('\n');
+    }
+
+    async function shareTicketObject(data, meta = {}) {
+      const text = buildPlainTextTicket(data, meta);
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: `Ticket R.R.S - ${data.theme}`,
+            text
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      // Fallback: descarga archivo .txt
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ticket-RRS-${data.theme.toLowerCase()}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Archivo de ticket descargado');
+    }
+
+    function shareCurrentTicket() {
+      shareTicketObject(draft);
+    }
+
+    // =========================================================
+    // HISTORIAL Y MODAL
+    // =========================================================
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      const empty = document.getElementById('history-empty');
+      list.innerHTML = '';
+
+      if (tickets.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const icons = { Amigos: '👥', Factura: '📄', Gasto: '🛒', Gasolina: '⛽' };
+
+      tickets.forEach(t => {
+        const calc = calculateTicketTotals(t);
+        const date = new Date(t.createdAt).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'w-full text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-slate-700 rounded-2xl p-4 transition shadow-md flex items-center justify-between gap-3';
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-lg shrink-0">
+              ${icons[t.theme] || '🧾'}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-slate-100 truncate">${escapeHtml(t.concept || t.theme)}</span>
+                ${t.isShared ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30">Compartido</span>' : ''}
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">
+                #${escapeHtml(t.number)} · ${escapeHtml(t.theme)} · ${date}
+              </div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-base font-bold text-amber-400" style="font-family: 'Courier Prime', monospace;">${formatMoney(calc.total)}</div>
+            <div class="text-[11px] text-slate-500">${calc.validItems.length} art.</div>
+          </div>
+        `;
+        card.addEventListener('click', () => openModal(t.id));
+        list.appendChild(card);
+      });
+    }
+
+    function openModal(id) {
+      const t = tickets.find(x => x.id === id);
+      if (!t) return;
+      currentModalTicketId = id;
+      document.getElementById('modal-receipt-content').innerHTML = buildReceiptHTML(t, { createdAt: t.createdAt, number: t.number });
+      document.getElementById('ticket-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('ticket-modal').classList.add('hidden');
+      currentModalTicketId = null;
+    }
+
+    function printModalTicket() {
+      const t = tickets.find(x => x.id === currentModalTicketId);
+      if (!t) return;
+      printTicketHTML(buildReceiptHTML(t, { createdAt: t.createdAt, number: t.number }));
+    }
+
+    function shareModalTicket() {
+      const t = tickets.find(x => x.id === currentModalTicketId);
+      if (!t) return;
+      shareTicketObject(t, { createdAt: t.createdAt, number: t.number });
+    }
+
+    function deleteModalTicket() {
+      if (!currentModalTicketId) return;
+      tickets = tickets.filter(x => x.id !== currentModalTicketId);
+      persistTickets();
+      closeModal();
+      renderHistory();
+      renderProfile();
+      showToast('Ticket eliminado');
+    }
+
+    // =========================================================
+    // PERFIL Y RANKING
+    // =========================================================
+    function renderProfile() {
+      let grandTotal = 0;
+      const byTheme = { Amigos: 0, Factura: 0, Gasto: 0, Gasolina: 0 };
+      const byPerson = {};
+
+      tickets.forEach(t => {
+        const calc = calculateTicketTotals(t);
+        grandTotal += calc.total;
+        if (byTheme.hasOwnProperty(t.theme)) {
+          byTheme[t.theme] += calc.total;
+        }
+        if (t.isShared && calc.shares) {
+          Object.entries(calc.shares).forEach(([name, amt]) => {
+            byPerson[name] = (byPerson[name] || 0) + amt;
+          });
+        }
+      });
+
+      document.getElementById('profile-total-spent').textContent = formatMoney(grandTotal);
+      document.getElementById('profile-total-count').textContent = tickets.length === 1 ? 'en 1 ticket' : `en ${tickets.length} tickets`;
+      Object.entries(byTheme).forEach(([k, v]) => {
+        const el = document.getElementById(`stat-${k}`);
+        if (el) el.textContent = formatMoney(v);
+      });
+
+      const rankingList = document.getElementById('ranking-list');
+      const rankingEmpty = document.getElementById('ranking-empty');
+      rankingList.innerHTML = '';
+
+      const sorted = Object.entries(byPerson).sort((a, b) => b[1] - a[1]);
+      if (sorted.length === 0) {
+        rankingEmpty.classList.remove('hidden');
+        return;
+      }
+      rankingEmpty.classList.add('hidden');
+
+      const maxVal = sorted[0][1] || 1;
+      sorted.forEach(([name, amount], idx) => {
+        const pct = Math.max(4, Math.round((amount / maxVal) * 100));
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        const row = document.createElement('div');
+        row.className = 'p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1.5';
+        row.innerHTML = `
+          <div class="flex items-center justify-between text-sm">
+            <span class="font-semibold text-slate-100">${medal} ${escapeHtml(name)}</span>
+            <span class="font-bold text-amber-400" style="font-family: 'Courier Prime', monospace;">${formatMoney(amount)}</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+          </div>
+        `;
+        rankingList.appendChild(row);
+      });
+    }
+
+    // =========================================================
+    // NAVEGACIÓN ENTRE PESTAÑAS
+    // =========================================================
+    function switchTab(tab) {
+      ['create', 'history', 'profile'].forEach(name => {
+        document.getElementById(`view-${name}`).classList.toggle('hidden', name !== tab);
+        const navBtn = document.getElementById(`nav-${name}`);
+        if (name === tab) {
+          navBtn.className = 'nav-btn py-2.5 flex flex-col items-center gap-1 text-amber-400 transition';
+        } else {
+          navBtn.className = 'nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 transition';
+        }
+      });
+      if (tab === 'history') renderHistory();
+      if (tab === 'profile') renderProfile();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================
+    // INICIALIZACIÓN Y EVENTOS
+    // =========================================================
+    function init() {
+      loadTickets();
+
+      // Eventos de temática
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          draft.theme = btn.dataset.theme;
+          updateThemeButtons();
+          renderLivePreview();
+        });
+      });
+
+      // Concepto
+      document.getElementById('input-concept').addEventListener('input', (e) => {
+        draft.concept = e.target.value;
+        renderLivePreview();
+      });
+
+      // IVA 21%
+      document.getElementById('check-iva').addEventListener('change', (e) => {
+        draft.ivaIncluded = e.target.checked;
+        renderLivePreview();
+      });
+
+      // Impuesto X
+      document.getElementById('check-tax-x').addEventListener('change', (e) => {
+        draft.taxXEnabled = e.target.checked;
+        document.getElementById('tax-x-input-wrap').classList.toggle('hidden', !e.target.checked);
+        renderLivePreview();
+      });
+      document.getElementById('input-tax-x').addEventListener('input', (e) => {
+        draft.taxXRate = e.target.value;
+        renderLivePreview();
+      });
+
+      // Ticket compartido
+      document.getElementById('toggle-shared').addEventListener('change', (e) => {
+        draft.isShared = e.target.checked;
+        document.getElementById('shared-panel').classList.toggle('hidden', !e.target.checked);
+        renderItemsEditor();
+        renderLivePreview();
+      });
+
+      // Enter para añadir persona
+      document.getElementById('input-person-name').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addPerson();
+        }
+      });
+
+      // Cerrar modal al tocar el fondo
+      document.getElementById('ticket-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'ticket-modal') closeModal();
+      });
+
+      renderItemsEditor();
+      renderLivePreview();
+      renderHistory();
+      renderProfile();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
